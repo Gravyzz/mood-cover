@@ -1,10 +1,20 @@
 package academy.moodcover.mandatory.mr2;
 
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.Disabled;
+import academy.moodcover.config.ConfigOverrides;
+import academy.moodcover.config.ConfigResolver;
+import academy.moodcover.config.JsonConfigReader;
+import academy.moodcover.config.Palette;
+import academy.moodcover.config.RunConfig;
+import academy.moodcover.support.CliRunner;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -12,60 +22,136 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("MR2. Конфигурация")
 class ConfigTest {
 
+    private static final ConfigOverrides NO_OVERRIDES =
+            new ConfigOverrides(null, null, null, null, null, null, null, null, null, null);
+
     @ParameterizedTest
     @ValueSource(strings = {"--width", "--height", "--iterations", "--threads"})
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Значение <= 0 для \"{0}\" отклоняется")
-    void nonPositiveNumbersAreRejected(String option) {
-        fail("Тест не реализован");
+    void nonPositiveNumbersAreRejected(String option, @TempDir Path tempDir) {
+        var result = CliRunner.run(tempDir, null, option, "0");
+
+        assertThat(result.exitCode()).as("%s", result).isEqualTo(2);
+        assertThat(tempDir.resolve("result.png")).doesNotExist();
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Пустой список трансформаций отклоняется")
-    void emptyFunctionListIsRejected() {
-        fail("Тест не реализован");
+    void emptyFunctionListIsRejected(@TempDir Path tempDir) throws IOException {
+        Files.writeString(tempDir.resolve("config.json"), """
+                {"functions": []}
+                """);
+
+        var result = CliRunner.run(tempDir, null, "--config", "config.json");
+
+        assertThat(result.exitCode()).as("%s", result).isEqualTo(2);
+        assertThat(result.stderr()).contains("Список должен быть не пуст");
+        assertThat(tempDir.resolve("result.png")).doesNotExist();
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Неизвестная трансформация отклоняется с понятным сообщением")
-    void unknownFunctionIsRejected() {
-        fail("Тест не реализован");
+    void unknownFunctionIsRejected(@TempDir Path tempDir) {
+        var result = CliRunner.run(tempDir, null, "--functions", "spiral:1.0");
+
+        assertThat(result.exitCode()).as("%s", result).isEqualTo(2);
+        assertThat(result.stderr()).contains("Неизвестное преобразование", "spiral");
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Файл вывода без расширения .png отклоняется")
-    void outputWithoutPngExtensionIsRejected() {
-        fail("Тест не реализован");
+    void outputWithoutPngExtensionIsRejected(@TempDir Path tempDir) {
+        var result = CliRunner.run(tempDir, null, "--output", "cover.txt");
+
+        assertThat(result.exitCode()).as("%s", result).isEqualTo(2);
+        assertThat(result.stderr()).contains(".png");
+        assertThat(tempDir.resolve("cover.txt")).doesNotExist();
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Параметры читаются из JSON-конфига")
-    void parametersAreReadFromJson() {
-        fail("Тест не реализован");
+    void parametersAreReadFromJson(@TempDir Path tempDir) throws IOException {
+        Files.writeString(tempDir.resolve("config.json"), """
+                {"width": 120, "height": 80, "iterations": 200, "output": "cover.png"}
+                """);
+
+        var result = CliRunner.run(tempDir, null, "--config", "config.json");
+
+        assertThat(result.exitCode()).as("%s", result).isZero();
+        Path output = tempDir.resolve("cover.png");
+        assertThat(output).isRegularFile();
+        var image = ImageIO.read(output.toFile());
+        assertThat(image).isNotNull();
+        assertThat(image.getWidth()).isEqualTo(120);
+        assertThat(image.getHeight()).isEqualTo(80);
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Невалидный JSON отклоняется")
-    void invalidJsonIsRejected() {
-        fail("Тест не реализован");
+    void invalidJsonIsRejected(@TempDir Path tempDir) throws IOException {
+        Files.writeString(tempDir.resolve("broken.json"), "{\"width\": }");
+
+        var result = CliRunner.run(tempDir, null, "--config", "broken.json");
+
+        assertThat(result.exitCode()).as("%s", result).isEqualTo(2);
+        assertThat(result.stderr()).contains("Не удалось прочитать конфиг", "broken.json");
+        assertThat(tempDir.resolve("result.png")).doesNotExist();
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("Пропущенные в конфиге поля заполняются значениями по умолчанию")
-    void defaultsFillTheGaps() {
-        fail("Тест не реализован");
+    void defaultsFillTheGaps(@TempDir Path tempDir) throws IOException {
+        Path path = Files.writeString(tempDir.resolve("config.json"), """
+                {"iterations": 1500}
+                """);
+        ConfigOverrides jsonOverrides = new JsonConfigReader().read(path);
+
+        RunConfig config = new ConfigResolver().resolve(NO_OVERRIDES, jsonOverrides);
+
+        assertThat(config.renderConfig().width()).isEqualTo(1920);
+        assertThat(config.renderConfig().height()).isEqualTo(1080);
+        assertThat(config.renderConfig().iterationCount()).isEqualTo(1500);
+        assertThat(config.renderConfig().affineTransformations().getFirst().color())
+                .isEqualTo(Palette.WARM.colors().getFirst());
+        assertThat(config.threads()).isEqualTo(1);
+        assertThat(config.seed()).isEqualTo(5L);
+        assertThat(config.output()).isEqualTo(Path.of("result.png"));
+
+        RunConfig defaults = new ConfigResolver().resolve(NO_OVERRIDES, NO_OVERRIDES);
+        assertThat(defaults.renderConfig().iterationCount()).isEqualTo(2500);
     }
 
     @Test
-    @Disabled("MR2: реализуй тест и удали эту строку")
     @DisplayName("CLI важнее конфига: JSON threads=2 плюс --threads 4 дают 4")
-    void cliOverridesJson() {
-        fail("Тест не реализован");
+    void cliOverridesJson(@TempDir Path tempDir) throws IOException {
+        Path path = Files.writeString(tempDir.resolve("config.json"), """
+                {"threads": 2}
+                """);
+        ConfigOverrides jsonOverrides = new JsonConfigReader().read(path);
+        ConfigOverrides cliOverrides = new ConfigOverrides(null, null, null, 4, null, null, null, null, null, null);
+
+        RunConfig config = new ConfigResolver().resolve(cliOverrides, jsonOverrides);
+
+        assertThat(config.threads()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Явный пресет заполняет поля после CLI и перед остальными значениями JSON")
+    void presetIsAppliedBetweenCliAndJson(@TempDir Path tempDir) throws IOException {
+        Path path = Files.writeString(tempDir.resolve("config.json"), """
+                {"preset": "focus", "width": 200, "height": 100, "iterations": 3000, "palette": "cold", "seed": 17}
+                """);
+        ConfigOverrides jsonOverrides = new JsonConfigReader().read(path);
+        ConfigOverrides cliOverrides =
+                new ConfigOverrides(320, null, null, null, null, null, null, null, null, "energy");
+
+        RunConfig config = new ConfigResolver().resolve(cliOverrides, jsonOverrides);
+
+        assertThat(config.renderConfig().width()).isEqualTo(320);
+        assertThat(config.renderConfig().height()).isEqualTo(900);
+        assertThat(config.renderConfig().iterationCount()).isEqualTo(5000);
+        assertThat(config.renderConfig().affineTransformations().getFirst().color())
+                .isEqualTo(Palette.NEON.colors().getFirst());
+        assertThat(config.seed()).isEqualTo(17L);
     }
 }
