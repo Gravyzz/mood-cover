@@ -136,10 +136,10 @@ class ConfigTest {
     }
 
     @Test
-    @DisplayName("Явный пресет заполняет поля после CLI и перед остальными значениями JSON")
-    void presetIsAppliedBetweenCliAndJson(@TempDir Path tempDir) throws IOException {
+    @DisplayName("Пресет заполняет поля, пропущенные в CLI и JSON")
+    void presetFillsFieldsMissingFromCliAndJson(@TempDir Path tempDir) throws IOException {
         Path path = Files.writeString(tempDir.resolve("config.json"), """
-                {"preset": "focus", "width": 200, "height": 100, "iterations": 3000, "palette": "cold", "seed": 17}
+                {"preset": "focus", "width": 200, "height": 100, "palette": "cold", "seed": 17}
                 """);
         ConfigOverrides jsonOverrides = new JsonConfigReader().read(path);
         ConfigOverrides cliOverrides =
@@ -148,10 +148,25 @@ class ConfigTest {
         RunConfig config = new ConfigResolver().resolve(cliOverrides, jsonOverrides);
 
         assertThat(config.renderConfig().width()).isEqualTo(320);
-        assertThat(config.renderConfig().height()).isEqualTo(900);
+        assertThat(config.renderConfig().height()).isEqualTo(100);
         assertThat(config.renderConfig().iterationCount()).isEqualTo(5000);
         assertThat(config.renderConfig().affineTransformations().getFirst().color())
-                .isEqualTo(Palette.NEON.colors().getFirst());
+                .isEqualTo(Palette.COLD.colors().getFirst());
         assertThat(config.seed()).isEqualTo(17L);
+    }
+
+    @Test
+    @DisplayName("Явные размеры из JSON переопределяют размеры пресета из того же файла")
+    void jsonDimensionsOverridePresetFromSameFile(@TempDir Path tempDir) throws IOException {
+        Path path = Files.writeString(tempDir.resolve("config.json"), """
+                {"preset": "energy", "width": 640, "height": 480}
+                """);
+        ConfigOverrides jsonOverrides = new JsonConfigReader().read(path);
+
+        RunConfig config = new ConfigResolver().resolve(NO_OVERRIDES, jsonOverrides);
+
+        assertThat(config.renderConfig().width()).isEqualTo(640);
+        assertThat(config.renderConfig().height()).isEqualTo(480);
+        assertThat(config.renderConfig().iterationCount()).isEqualTo(5000);
     }
 }

@@ -33,7 +33,7 @@ public final class ConfigResolver {
         if (cliValue != null) {
             return cliValue;
         }
-        return choose(presetValue, jsonValue, defaultValue);
+        return choose(jsonValue, presetValue, defaultValue);
     }
 
     private RenderConfig resolveRenderConfig(
