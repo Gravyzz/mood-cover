@@ -1,5 +1,6 @@
 package academy.moodcover;
 
+import academy.moodcover.cli.BenchmarkCommand;
 import academy.moodcover.cli.MoodCoverCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +15,9 @@ public final class Main {
 
     public static void main(String[] args) {
         LOG.debug("Аргументы запуска: {}", String.join(" ", args));
-        int exitCode = new CommandLine(new MoodCoverCommand()).execute(args);
+        int exitCode = new CommandLine(new MoodCoverCommand())
+                .addSubcommand("benchmark", new BenchmarkCommand())
+                .execute(args);
         System.exit(exitCode);
     }
 }

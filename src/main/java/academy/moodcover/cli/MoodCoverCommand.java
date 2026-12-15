@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import org.jspecify.annotations.Nullable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -91,10 +92,18 @@ public final class MoodCoverCommand implements Callable<Integer> {
                     width, height, iterations, threads, seed, output, cliFunctions, cliAffine, palette, preset);
 
             RunConfig runConfig = new ConfigResolver().resolve(cliOverrides, jsonOverrides);
-            BufferedImage image = new Render().render(runConfig.renderConfig(), new Random(runConfig.seed()));
+            BufferedImage image =
+                    new Render().render(runConfig.renderConfig(), new Random(runConfig.seed()), runConfig.threads());
             new PngWriter().write(image, runConfig.output());
             System.out.println("PNG сохранён: " + runConfig.output().toAbsolutePath());
             return 0;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            System.err.println("Рендер прерван");
+            return 1;
+        } catch (ExecutionException exception) {
+            System.err.println("Ошибка задачи рендера: " + exception.getCause());
+            return 1;
         } catch (IllegalArgumentException exception) {
             System.err.println(exception.getMessage());
             return 2;

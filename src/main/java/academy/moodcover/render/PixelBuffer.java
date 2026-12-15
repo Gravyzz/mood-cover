@@ -30,6 +30,21 @@ public final class PixelBuffer {
         blueSums[y][x] += color.getBlue();
     }
 
+    public void mergeFrom(PixelBuffer other) {
+        if (width != other.width || height != other.height) {
+            throw new IllegalArgumentException("Размеры буферов должны совпадать");
+        }
+
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                hitCounts[y][x] += other.hitCounts[y][x];
+                redSums[y][x] += other.redSums[y][x];
+                greenSums[y][x] += other.greenSums[y][x];
+                blueSums[y][x] += other.blueSums[y][x];
+            }
+        }
+    }
+
     public BufferedImage toImage() {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < height; y++) {

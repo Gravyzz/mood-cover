@@ -1,0 +1,14 @@
+{
+  "width": 960,
+  "height": 540,
+  "iterations": 180000,
+  "threads": 4,
+  "seed": 5,
+  "palette": "neon",
+  "functions": [{"name": "sinusoidal", "weight": 1.0}],
+  "affineParams": [
+    {"a": 0.5, "b": 0, "c": -0.37, "d": 0, "e": 0.5, "f": -0.37},
+    {"a": 0.5, "b": 0, "c": 0.37, "d": 0, "e": 0.5, "f": -0.37},
+    {"a": 0.5, "b": 0, "c": 0, "d": 0, "e": 0.5, "f": 0.48}
+  ]
+}
